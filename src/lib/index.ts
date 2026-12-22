@@ -145,35 +145,27 @@ interface UrlValue {
   url: string;
 }
 
-// The compression preset whose derivatives back every grid tile on the site. media-manager writes
-// them next to the blobs (static/media/derived/web/*.webp) and, in static-assets mode, the reader
-// synthesizes their URLs from the manifest — nothing extra to glob or bundle.
+// The compression presets whose derivatives back every photo on the site, in order of preference.
+// media-manager writes them next to the blobs (static/media/derived/<preset>/*.webp) and, in
+// static-assets mode, the reader synthesizes their URLs from the manifest: nothing to glob or bundle.
 //
-// TODO(photos perf, to discuss): add a *resized* preset in media-manager and point this at it.
-// `web` is a full-resolution re-encode (webp:q80, same pixel size as the original: 12–24 MP), so a
-// phone decodes ~50 MB of pixels per photo; with ~30 on /photos, Chrome on Android evicts decoded
-// images and re-decodes them, which shows up as stutter when opening / browsing prints. Plan:
-//   1. Check whether media-manager presets can resize (the reader's `variantInfo` already reports
-//      per-preset width/height, which suggests they can). If not, that's a media-manager change.
-//   2. Add a preset, e.g. `display`: webp, ~1600px long edge (enough for the zoomed print at 3x
-//      DPR on a phone), and regenerate derivatives.
-//   3. Change THUMB_PRESET to it. Nothing else needs to change: `ImageData.thumb` carries the
-//      derivative's own dimensions, and Print.svelte's zoomed view upgrades to the original only
-//      when the derivative is smaller than it (it fades the original in over the derivative).
-//      Decide then whether that upgrade is wanted at all: the originals are mostly Pixel Ultra HDR
-//      JPEGs, 4–9 MB each (photos are capped to SDR via `dynamic-range-limit` in layout.css).
-// Related: the TODO in src/routes/photos/+page.svelte about loading lower quality by default.
-const THUMB_PRESET = 'web';
+// `display` is resized to 1600px wide, enough for the zoomed print on a 3x phone. `web` is a
+// full-resolution re-encode (12-24 MP), kept only as the fallback for images media-manager didn't
+// resize because the result wouldn't be smaller. Decoding full-resolution photos made phones evict and
+// re-decode them, which showed up as stutter on /photos.
+const THUMB_PRESETS = ['display', 'web'];
 
-// The compressed twin of a blob, for `ImageData.thumb`. Grid tiles render this; the full-size views
-// (lightbox, trip cover click-through) keep the untouched original in `src` — hence two fields
-// rather than one rewritten `src`. `variantInfo` returns null when the preset wasn't generated for
-// this blob (media-manager skips files that don't shrink), and the reader offers no fallback of its
-// own, so every use site is written "thumb if present, else original". Width/height are the
+// The compressed twin of a blob, for `ImageData.thumb`. Tiles and the zoomed print both render this;
+// `src` keeps the untouched original as the fallback. `variantInfo` returns null when the preset
+// wasn't generated for this blob (media-manager skips files that don't shrink), and the reader offers
+// no fallback of its own, so every use site is written "thumb if present, else original". Width/height are the
 // *derivative's* — a preset may resize, so they're never assumed equal to the original's.
 const thumbOf = (m: MediaItem): ImageData['thumb'] => {
-  const v = m.variantInfo(THUMB_PRESET);
-  return v ? { src: v.src, width: v.width, height: v.height } : null;
+  for (const preset of THUMB_PRESETS) {
+    const v = m.variantInfo(preset);
+    if (v) return { src: v.src, width: v.width, height: v.height };
+  }
+  return null;
 };
 
 export const fetchImageList = async (): Promise<ImageData[]> => {

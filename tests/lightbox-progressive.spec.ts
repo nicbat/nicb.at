@@ -1,10 +1,9 @@
 import { test, expect } from "@playwright/test";
 
-// The zoomed print shows the same `web` derivative the grid tile already loaded. The originals are
-// the same resolution (the derivatives are full-size re-encodes) but 4–9 MB, and many are Pixel
-// Ultra HDR JPEGs: downloading and decoding one mid-animation made phones stutter and visibly
-// brighten the photo as the HDR original faded in. So while the derivative is at least as large
-// as the original, the viewer must never request the original at all.
+// The zoomed print shows the same resized `display` derivative the grid tile already loaded. The
+// originals are 4–9 MB, and many are Pixel Ultra HDR JPEGs: downloading and decoding one mid-animation
+// made phones stutter and visibly brighten the photo as it faded in. So the viewer must never request
+// the original of a photo that has a derivative.
 test("zoomed photos reuse the derivative and never download originals", async ({ page }) => {
   // Only photos that have a derivative count: one without (media-manager skips a re-encode that
   // comes out larger) is shown from its original everywhere, grid included.
@@ -19,7 +18,7 @@ test("zoomed photos reuse the derivative and never download originals", async ({
   await page.goto("/photos");
   const tile = page.locator(".gallery-item").first();
   const thumbSrc = await tile.locator("img").getAttribute("src");
-  expect(thumbSrc).toContain("/media/derived/web/");
+  expect(thumbSrc).toContain("/media/derived/display/");
 
   const dialog = page.getByRole("dialog");
   // Retry: a click that lands before hydration hits the server-rendered button with no handler.
@@ -39,6 +38,24 @@ test("zoomed photos reuse the derivative and never download originals", async ({
   await expect(dialog).toHaveCount(0);
 
   expect(originals).toEqual([]);
+});
+
+// Phones decode every pixel they're sent, so tiles must not go back to full-resolution files.
+test("photo tiles are served at 1600px wide or less", async ({ page }) => {
+  const images: { thumb: { src: string; width: number } | null }[] = await (
+    await page.request.get("/api/images")
+  ).json();
+  const resized = images.filter((i) => i.thumb?.src.includes("/derived/display/"));
+  expect(resized.length).toBeGreaterThan(0);
+  for (const { thumb } of resized) expect(thumb!.width).toBeLessThanOrEqual(1600);
+  // The reported size is the real file's, not just what the manifest claims.
+  const natural = await page.evaluate(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img.naturalWidth;
+  }, new URL(resized[0].thumb!.src, "http://localhost:4173").href);
+  expect(natural).toBe(resized[0].thumb!.width);
 });
 
 // Showing photos at normal brightness: HDR originals elsewhere on the site mustn't push the

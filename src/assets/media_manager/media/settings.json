@@ -10,10 +10,18 @@
         "label": "Preview",
         "format": "webp",
         "quality": 80
+      },
+      {
+        "id": "display",
+        "label": "Display",
+        "format": "webp",
+        "quality": 80,
+        "width": 1600
       }
     ],
     "workspacePresets": [
-      "web"
+      "web",
+      "display"
     ]
   }
 }

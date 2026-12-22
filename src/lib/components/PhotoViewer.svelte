@@ -338,7 +338,7 @@
           class="card-inner"
         >
           <div class="face front" aria-hidden={flipped}>
-            <Print image={selected} {ratio} full />
+            <Print image={selected} {ratio} />
           </div>
 
           <!-- The back of a lab print: maker's watermark, orange date stamp, a ruled note. -->
