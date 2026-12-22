@@ -3,24 +3,19 @@
    * One polaroid print: the photo in a white frame with the title printed on the bottom strip.
    * Rendered at any width — see `$lib/polaroid` for why every measurement is proportional.
    *
-   * `full` (the zoomed print) upgrades to the original only when the derivative is actually
-   * smaller than it: ProgressiveImage then paints the cached derivative and fades the original in
-   * over it. Today's `web` derivatives are full-resolution re-encodes, so the original would add
-   * nothing on screen while costing a 4–9 MB download, and many are Ultra HDR JPEGs whose gain
-   * map is heavy to decode and pushes phones into HDR mode mid-animation (the slow "brighten").
+   * The zoomed print paints the same derivative as its tile, so it comes straight from the browser
+   * cache. It never loads the original: those are 4–9 MB, and many are Ultra HDR JPEGs whose gain map
+   * is heavy to decode and pushes phones into HDR mode mid-animation (the slow "brighten").
    */
   import type { ImageData } from "$lib/types";
-  import ProgressiveImage from "$components/ProgressiveImage.svelte";
   import { aspect, stripFrac } from "$lib/polaroid";
 
   let {
     image,
-    full = false,
     ratio,
     lazy = false,
   }: {
     image: ImageData;
-    full?: boolean;
     /** Crop the photo to this width / height instead of its own (the home print is square). */
     ratio?: number;
     lazy?: boolean;
@@ -28,28 +23,17 @@
 
   let ar = $derived(ratio ?? aspect(image));
   let label = $derived(image.title ?? image.caption);
-  let upgrade = $derived(full && !!image.thumb && image.thumb.width < image.width);
 </script>
 
 <div class="print" style="--sf: {stripFrac(ar)}">
   <div class="photo" style="aspect-ratio: {ar}">
-    {#if upgrade}
-      <ProgressiveImage
-        src={image.src}
-        thumb={image.thumb?.src}
-        alt={image.alt}
-        class="h-full w-full object-cover"
-        fill
-      />
-    {:else}
-      <img
-        src={image.thumb?.src ?? image.src}
-        alt={image.alt}
-        loading={lazy ? "lazy" : undefined}
-        decoding="async"
-        draggable="false"
-      />
-    {/if}
+    <img
+      src={image.thumb?.src ?? image.src}
+      alt={image.alt}
+      loading={lazy ? "lazy" : undefined}
+      decoding="async"
+      draggable="false"
+    />
   </div>
   <div class="strip font-mono">
     {#if label}<span>{label}</span>{/if}
@@ -83,8 +67,7 @@
     background: #e2e1d8;
   }
 
-  .photo img,
-  .photo :global(img) {
+  .photo img {
     display: block;
     width: 100%;
     height: 100%;

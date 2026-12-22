@@ -14,13 +14,10 @@ export interface ImageData {
   width: number;
   height: number;
   /**
-   * The compressed derivative used for grid tiles, or null when this photo has none.
-   *
-   * The split is deliberate: `src`/`width`/`height` above always describe the **original** — that's
-   * what a full-size view (lightbox, click-through) must load — while grids render `thumb` so a page
-   * of tiles pulls the cheap bytes. Null when the preset wasn't generated for the blob (media-manager
-   * skips files that don't shrink, e.g. a PNG that grows under re-encode); callers then fall back to
-   * `src`. Dimensions come off the derivative itself, since a preset is free to resize.
+   * The compressed, usually resized derivative that tiles and the zoomed print both render, or null
+   * when this photo has none (media-manager skips files that don't shrink); callers then fall back to
+   * `src`. `src`/`width`/`height` above always describe the **original**, while these dimensions come
+   * off the derivative itself.
    */
   thumb: { src: string; width: number; height: number } | null;
 }
